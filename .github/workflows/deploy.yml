@@ -1,41 +1,52 @@
 name: Deploy to VM
 
-on: 
-    push:
-        branches:
-            - main
+on:
+  push:
+    branches:
+      - main
 
 jobs:
-    deploy-via-ssh:
-        runs-on: ubuntu-latest
-        steps:
-            - name: Checkout
-              uses: actions/checkout@v4
-            
-            - name: SSH into VM and deploy
-              uses: appleboy/ssh-action@master
-              with:
-                host: ${{ secrets.VM_HOST }}
-                username: ${{ secrets.VM_USERMAME }}
-                key: ${{ secrets.SSH_PRIVATE_KEY }}
-                port: 50011
-                script: |
-                    set -e
-                    cd /home/ubuntu/Fifa-2024-Linear-Regression-API
-                    git pull origin main
-                    
-                    # Build new image
-                    podman build -t fifa:latest .
-                    
-                    # Stop and remove old container
-                    podman stop fifa || true
-                    podman rm fifa || true
-                    
-                    # Run new container
-                    podman run -d --name fifa -p 8000:8000 --restart unless-stopped fifa:latest
-                    
-                    # Clean up old images
-                    podman image prune -f
-                    
-                    echo "Deployment completed successfully!"
-              
+  deploy-via-teleport:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Install Teleport
+        uses: teleport-actions/setup@v1
+        with:
+          version: auto
+          proxy: ${{ secrets.TELEPORT_PROXY }}
+
+      - name: Authenticate with Teleport
+        id: teleport-auth
+        uses: teleport-actions/auth@v2
+        with:
+          proxy: ${{ secrets.TELEPORT_PROXY }}
+          token: ${{ secrets.TELEPORT_JOIN_TOKEN }}
+          certificate-ttl: 1h
+
+      - name: Deploy through Teleport
+        env:
+          TELEPORT_NODE: ${{ secrets.TELEPORT_NODE }}
+          TELEPORT_SSH_USER: ${{ secrets.TELEPORT_SSH_USER }}
+          SSH_CONFIG: ${{ steps.teleport-auth.outputs.ssh-config }}
+        run: |
+          set -e
+          ssh -F "$SSH_CONFIG" "$TELEPORT_SSH_USER@$TELEPORT_NODE" 'bash -s' <<'DEPLOY'
+          set -e
+          cd /home/ubuntu/Fifa-2024-Linear-Regression-API
+          git pull origin main
+
+          podman build -t fifa:latest .
+
+          podman stop fifa || true
+          podman rm fifa || true
+
+          podman run -d --name fifa -p 8000:8000 --restart unless-stopped fifa:latest
+
+          podman image prune -f
+
+          echo "Deployment completed successfully!"
+          DEPLOY
