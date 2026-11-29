@@ -32,10 +32,9 @@ jobs:
         env:
           TELEPORT_NODE: ${{ vars.TELEPORT_NODE }}
           TELEPORT_SSH_USER: ${{ vars.TELEPORT_SSH_USER }}
-          SSH_CONFIG: ${{ steps.teleport-auth.outputs.ssh-config }}
         run: |
           set -e
-          ssh -F "$SSH_CONFIG" "$TELEPORT_SSH_USER@$TELEPORT_NODE" 'bash -s' <<'DEPLOY'
+          tsh ssh "$TELEPORT_SSH_USER@$TELEPORT_NODE" 'bash -s' <<'DEPLOY'
           set -e
           cd /home/ubuntu/Fifa-2024-Linear-Regression-API
           git pull origin main
