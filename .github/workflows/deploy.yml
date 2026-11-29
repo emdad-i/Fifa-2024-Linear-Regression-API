@@ -14,23 +14,24 @@ jobs:
 
     steps:
       - name: Install Teleport
-        uses: teleport-actions/setup@v1
+        uses: teleport-actions/setup@v2
         with:
-          version: auto
-          proxy: ${{ secrets.TELEPORT_PROXY }}
+          version: 18.11.13
+          proxy: ${{ vars.TELEPORT_PROXY }}
 
       - name: Authenticate with Teleport
         id: teleport-auth
         uses: teleport-actions/auth@v2
         with:
-          proxy: ${{ secrets.TELEPORT_PROXY }}
+          proxy: ${{ vars.TELEPORT_PROXY }}
           token: ${{ secrets.TELEPORT_JOIN_TOKEN }}
           certificate-ttl: 1h
+          anonymous-telemetry: 1
 
       - name: Deploy through Teleport
         env:
-          TELEPORT_NODE: ${{ secrets.TELEPORT_NODE }}
-          TELEPORT_SSH_USER: ${{ secrets.TELEPORT_SSH_USER }}
+          TELEPORT_NODE: ${{ vars.TELEPORT_NODE }}
+          TELEPORT_SSH_USER: ${{ vars.TELEPORT_SSH_USER }}
           SSH_CONFIG: ${{ steps.teleport-auth.outputs.ssh-config }}
         run: |
           set -e
